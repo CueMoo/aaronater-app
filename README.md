@@ -9,3 +9,8 @@ Your high score stays saved on the phone.
 Open `Aaronater.xcodeproj` in Xcode, choose an iPhone or simulator, and press Run.
 
 The GitHub Actions build makes an unsigned iPhone IPA. Import it into your sideloading app and let that app sign it before installing.
+
+
+## Releases
+
+Every successful build publishes a separate versioned release with the latest iPhone IPA attached. The game uses the Aaronater photo assets and app icon.

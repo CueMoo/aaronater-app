@@ -5,9 +5,11 @@ import SpriteKit
 struct AaronaterApp: App {
     var body: some Scene {
         WindowGroup {
-            SpriteView(scene: GameScene(size: UIScreen.main.bounds.size))
-                .ignoresSafeArea()
-                .statusBarHidden()
+            GeometryReader { geometry in
+                SpriteView(scene: GameScene(size: geometry.size))
+                    .ignoresSafeArea()
+            }
+            .ignoresSafeArea()
         }
     }
 }
@@ -29,7 +31,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     override func didMove(to view: SKView) {
         scaleMode = .resizeFill
         backgroundColor = SKColor(red: 0.42, green: 0.78, blue: 0.96, alpha: 1)
-        physicsWorld.gravity = CGVector(dx: 0, dy: -5.2)
+        physicsWorld.gravity = CGVector(dx: 0, dy: -650)
         physicsWorld.contactDelegate = self
         buildScenery()
         buildBird()
@@ -159,26 +161,34 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         childNode(withName: "hint")?.removeFromParent()
         let title = SKLabelNode(fontNamed: "AvenirNext-Heavy")
         title.text = heading
-        title.fontSize = 34
+        title.fontSize = min(34, size.width / 10)
         title.fontColor = .white
-        title.position = CGPoint(x: size.width / 2, y: size.height * 0.68)
+        title.horizontalAlignmentMode = .center
+        title.position = CGPoint(x: size.width / 2, y: size.height * 0.66)
         title.zPosition = 60
         title.name = "heading"
         addChild(title)
 
-        let hint = SKLabelNode(fontNamed: "AvenirNext-Bold")
-        hint.text = subtitle
-        hint.fontSize = 18
-        hint.fontColor = .white
-        hint.position = CGPoint(x: size.width / 2, y: size.height * 0.62)
-        hint.zPosition = 60
-        hint.name = "hint"
-        addChild(hint)
+        // Put game-over details on separate lines and fit text to the actual screen width.
+        let lines = subtitle.components(separatedBy: "\n")
+        let maxCharacters = max(1, lines.map { $0.count }.max() ?? 1)
+        let fittedSize = min(19, max(12, size.width / (CGFloat(maxCharacters) * 0.58)))
+        for (index, line) in lines.enumerated() {
+            let hint = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            hint.text = line
+            hint.fontSize = fittedSize
+            hint.fontColor = .white
+            hint.horizontalAlignmentMode = .center
+            hint.position = CGPoint(x: size.width / 2, y: size.height * 0.60 - CGFloat(index) * (fittedSize + 10))
+            hint.zPosition = 60
+            hint.name = index == 0 ? "hint" : "hint\(index)"
+            addChild(hint)
+        }
     }
 
     private func flap() {
-        bird.physicsBody?.velocity = .zero
-        bird.physicsBody?.applyImpulse(CGVector(dx: 0, dy: 115))
+        // Set a controlled upward speed instead of applying a huge physics impulse.
+        bird.physicsBody?.velocity = CGVector(dx: 0, dy: 300)
         bird.run(.sequence([
             .rotate(toAngle: 0.22, duration: 0.08),
             .rotate(toAngle: -0.18, duration: 0.24)
@@ -199,7 +209,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         if !started {
             started = true
             childNode(withName: "heading")?.removeFromParent()
-            childNode(withName: "hint")?.removeFromParent()
+            enumerateChildNodes(withName: "hint*") { node, _ in node.removeFromParent() }
         }
         flap()
     }
@@ -284,14 +294,14 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         physicsWorld.speed = 0
         best = max(best, score)
         UserDefaults.standard.set(best, forKey: "aaronaterBest")
-        showTitle("GAME OVER", subtitle: "SCORE \(score)  BEST \(best)  •  TAP TO RETRY")
+        showTitle("GAME OVER", subtitle: "SCORE: \(score)   BEST: \(best)\nTAP TO RETRY")
     }
 
     private func restart() {
         physicsWorld.speed = 1
         enumerateChildNodes(withName: "pipePair") { node, _ in node.removeFromParent() }
         childNode(withName: "heading")?.removeFromParent()
-        childNode(withName: "hint")?.removeFromParent()
+        enumerateChildNodes(withName: "hint*") { node, _ in node.removeFromParent() }
         score = 0
         scoreLabel.text = "0"
         started = false

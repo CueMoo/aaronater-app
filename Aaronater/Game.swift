@@ -6,7 +6,7 @@ import SpriteKit
 }
 
 final class GameScene: SKScene, SKPhysicsContactDelegate {
-    let player = SKShapeNode(circleOfRadius: 17)
+    let player = SKSpriteNode(imageNamed: "AaronaterIcon")
     let scoreLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     var score = 0
     var best = UserDefaults.standard.integer(forKey: "aaronaterBest")
@@ -18,6 +18,10 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
     override func didMove(to view: SKView) {
         backgroundColor = SKColor(red: 0.40, green: 0.76, blue: 0.95, alpha: 1)
+        let bg = SKSpriteNode(imageNamed: "AaronaterBackground")
+        bg.position = CGPoint(x: size.width/2, y: size.height/2); bg.size = size; bg.alpha = 0.42; bg.zPosition = -5; addChild(bg)
+        let extraFace = SKSpriteNode(imageNamed: "AaronaterBonus")
+        extraFace.size = CGSize(width: 48, height: 48); extraFace.position = CGPoint(x: size.width-42, y: size.height-72); extraFace.alpha = 0.8; extraFace.zPosition = 2; addChild(extraFace)
         physicsWorld.gravity = CGVector(dx: 0, dy: -5)
         physicsWorld.contactDelegate = self
         setup()
@@ -30,9 +34,9 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         floor.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width: size.width+30, height: 38))
         floor.physicsBody?.isDynamic = false; floor.physicsBody?.categoryBitMask = wall
         addChild(floor)
-        player.fillColor = .systemYellow; player.strokeColor = .white; player.lineWidth = 3
+        player.size = CGSize(width: 66, height: 66); player.zPosition = 10
         player.position = CGPoint(x: size.width*0.27, y: size.height*0.52)
-        player.physicsBody = SKPhysicsBody(circleOfRadius: 14)
+        player.physicsBody = SKPhysicsBody(circleOfRadius: 25)
         player.physicsBody?.allowsRotation = false
         player.physicsBody?.categoryBitMask = bird
         player.physicsBody?.collisionBitMask = wall
@@ -58,8 +62,8 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     }
     func pipe(_ x: CGFloat, _ y: CGFloat, _ h: CGFloat) {
         let p = SKShapeNode(rectOf: CGSize(width: 62, height: max(12,h)), cornerRadius: 6)
-        p.fillColor = .systemGreen; p.strokeColor = SKColor(red:0.05,green:0.48,blue:0.2,alpha:1); p.lineWidth = 4
-        p.position = CGPoint(x:x,y:y); p.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width:57,height:max(12,h)))
+        p.zPosition = 5
+        p.position = CGPoint(x:x,y:y); p.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width:62,height:max(12,h)))
         p.physicsBody?.isDynamic = false; p.physicsBody?.categoryBitMask = wall
         p.physicsBody?.contactTestBitMask = bird; addChild(p)
         p.run(.sequence([.moveBy(x: -size.width-100, y: 0, duration: 2.5), .removeFromParent()]))

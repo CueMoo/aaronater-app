@@ -1,4 +1,4 @@
-name: Aaronater build
+name: Aaronater iOS build
 on:
   workflow_dispatch:
   push:
@@ -10,22 +10,31 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Compile iPhone app
+      - name: Install game photos and app icon
         run: |
-          xcodebuild -project Aaronater.xcodeproj -scheme Aaronater -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+          mkdir -p Assets.xcassets
+          unzip -o AaronaterAssets.zip -d /tmp/aaronater
+          for name in AaronaterBird AaronaterBackground AaronaterPipe AaronaterBonus AaronaterIcon; do
+            mkdir -p "Assets.xcassets/$name.imageset"
+            cp "/tmp/aaronater/$name.jpg" "Assets.xcassets/$name.imageset/$name.jpg"
+            printf '{"images":[{"filename":"%s.jpg","idiom":"universal"}],"info":{"author":"xcode","version":1}}' "$name" > "Assets.xcassets/$name.imageset/Contents.json"
+          done
+          mkdir -p Assets.xcassets/AppIcon.appiconset
+          sips -s format png -z 1024 1024 /tmp/aaronater/AaronaterIcon.jpg --out Assets.xcassets/AppIcon.appiconset/AppIcon.png
+          printf '{"images":[{"filename":"AppIcon.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}' > Assets.xcassets/AppIcon.appiconset/Contents.json
+      - name: Compile iPhone app
+        run: xcodebuild -project Aaronater.xcodeproj -scheme Aaronater -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Pack IPA
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Aaronater.app Payload/
           /usr/bin/zip -r Aaronater.ipa Payload
-      - name: Publish GitHub release
+      - name: Publish versioned release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: Aaronater v1.0.0
+          tag_name: v1.0.${{ github.run_number }}
+          name: Aaronater v1.0.${{ github.run_number }}
           body: |
-            First public build of Aaronater for iPhone.
-
-            Import the IPA into your iOS signing app to sign and install it.
+            Aaronater iPhone build. Sign this IPA with your sideloading app before installing.
           files: Aaronater.ipa
           fail_on_unmatched_files: true

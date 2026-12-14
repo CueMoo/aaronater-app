@@ -1,4 +1,4 @@
-name: Build Aaronater iOS
+name: Aaronater build
 on:
   workflow_dispatch:
   push:
@@ -8,10 +8,10 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Build unsigned iPhone app
+      - name: Compile iPhone app
         run: |
           xcodebuild -project Aaronater.xcodeproj -scheme Aaronater -sdk iphoneos -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      - name: Package unsigned IPA
+      - name: Pack IPA
         run: |
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Aaronater.app Payload/

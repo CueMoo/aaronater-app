@@ -31,7 +31,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     override func didMove(to view: SKView) {
         scaleMode = .resizeFill
         backgroundColor = SKColor(red: 0.42, green: 0.78, blue: 0.96, alpha: 1)
-        physicsWorld.gravity = CGVector(dx: 0, dy: -650)
+        physicsWorld.gravity = CGVector(dx: 0, dy: -900)
         physicsWorld.contactDelegate = self
         buildScenery()
         buildBird()
@@ -147,7 +147,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
     private func buildScore() {
         scoreLabel.fontSize = 46
-        scoreLabel.fontColor = .white
+        scoreLabel.fontColor = SKColor(red: 0.06, green: 0.16, blue: 0.25, alpha: 1)
         scoreLabel.verticalAlignmentMode = .top
         scoreLabel.position = CGPoint(x: size.width / 2, y: size.height - 55)
         scoreLabel.text = "0"
@@ -162,7 +162,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         let title = SKLabelNode(fontNamed: "AvenirNext-Heavy")
         title.text = heading
         title.fontSize = min(34, size.width / 10)
-        title.fontColor = .white
+        title.fontColor = SKColor(red: 0.06, green: 0.16, blue: 0.25, alpha: 1)
         title.horizontalAlignmentMode = .center
         title.position = CGPoint(x: size.width / 2, y: size.height * 0.66)
         title.zPosition = 60
@@ -177,7 +177,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
             let hint = SKLabelNode(fontNamed: "AvenirNext-Bold")
             hint.text = line
             hint.fontSize = fittedSize
-            hint.fontColor = .white
+            hint.fontColor = SKColor(red: 0.06, green: 0.16, blue: 0.25, alpha: 1)
             hint.horizontalAlignmentMode = .center
             hint.position = CGPoint(x: size.width / 2, y: size.height * 0.60 - CGFloat(index) * (fittedSize + 10))
             hint.zPosition = 60
@@ -188,7 +188,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
 
     private func flap() {
         // Set a controlled upward speed instead of applying a huge physics impulse.
-        bird.physicsBody?.velocity = CGVector(dx: 0, dy: 300)
+        bird.physicsBody?.velocity = CGVector(dx: 0, dy: 245)
         bird.run(.sequence([
             .rotate(toAngle: 0.22, duration: 0.08),
             .rotate(toAngle: -0.18, duration: 0.24)
@@ -328,7 +328,7 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
             gameOver()
         }
         if let velocity = bird.physicsBody?.velocity.dy {
-            bird.zRotation = max(-0.55, min(0.35, velocity / 450))
+            bird.zRotation = max(-0.55, min(0.35, velocity / 650))
         }
     }
 }

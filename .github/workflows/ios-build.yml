@@ -8,12 +8,15 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: Build for iOS Simulator
+      - name: Build iOS Simulator app
         run: |
           xcodebuild -project Aaronater.xcodeproj -scheme Aaronater -sdk iphonesimulator -configuration Release -derivedDataPath build CODE_SIGNING_ALLOWED=NO
-      - name: Upload app build
-        uses: actions/upload-artifact@v4
+      - name: Package simulator app
+        run: |
+          cd build/Build/Products/Release-iphonesimulator
+          zip -r "$GITHUB_WORKSPACE/Aaronater-Simulator.zip" Aaronater.app
+      - uses: actions/upload-artifact@v4
         with:
           name: Aaronater-iOS-Simulator
-          path: build/Build/Products/Release-iphonesimulator/Aaronater.app
+          path: Aaronater-Simulator.zip
           if-no-files-found: error

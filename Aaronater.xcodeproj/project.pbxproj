@@ -6,7 +6,7 @@
  objects = {
   A00000000000000000000001 = {isa = PBXBuildFile; fileRef = A00000000000000000000011; };
   A00000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
-  A00000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Game.swift; sourceTree = "<group>"; };
+  A00000000000000000000011 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Aaronater/Game.swift; sourceTree = "<group>"; };
   A00000000000000000000012 = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
   A00000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = wrapper.application; path = Aaronater.app; sourceTree = BUILT_PRODUCTS_DIR; };
   A00000000000000000000020 = {isa = PBXGroup; children = (A00000000000000000000011,A00000000000000000000012,A00000000000000000000021,); sourceTree = "<group>"; };

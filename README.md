@@ -1,13 +1,11 @@
 # Aaronater
 
-A simple portrait iPhone Flappy Bird-style game built with SwiftUI and SpriteKit.
+A little Flappy-style game for iPhone. Tap the screen to keep the yellow ball in the air and get through the pipes.
 
-- Tap to flap a yellow circle.
-- Dodge randomly spaced green pipes.
-- Score and best score are tracked locally.
-- Tap after game over to restart.
+Your high score stays saved on the phone.
 
-## Build
-Open `Aaronater.xcodeproj` in Xcode on a Mac, select an iPhone simulator/device, set your signing team, then Run.
+## Run it
 
-The GitHub Actions workflow builds an unsigned iOS app artifact. Installing on a physical iPhone requires signing with an Apple development/distribution certificate and provisioning profile.
+Open `Aaronater.xcodeproj` in Xcode, choose an iPhone or simulator, and press Run.
+
+The GitHub Actions build makes an unsigned iPhone IPA. Import it into your sideloading app and let that app sign it before installing.

@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: macos-15
@@ -16,8 +18,14 @@ jobs:
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/Aaronater.app Payload/
           /usr/bin/zip -r Aaronater.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Aaronater-Unsigned-IPA
-          path: Aaronater.ipa
-          if-no-files-found: error
+          tag_name: v1.0.0
+          name: Aaronater v1.0.0
+          body: |
+            First public build of Aaronater for iPhone.
+
+            Import the IPA into your iOS signing app to sign and install it.
+          files: Aaronater.ipa
+          fail_on_unmatched_files: true

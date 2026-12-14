@@ -14,3 +14,5 @@ The GitHub Actions build makes an unsigned iPhone IPA. Import it into your sidel
 ## Releases
 
 Every successful build publishes a separate versioned release with the latest iPhone IPA attached. The game uses the Aaronater photo assets and app icon.
+
+Build note: photo assets packaged for the current release.

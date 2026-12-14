@@ -3,19 +3,17 @@ import SpriteKit
 
 @main
 struct AaronaterApp: App {
-    @State private var gameScene = GameScene()
     var body: some Scene {
         WindowGroup {
-            SpriteView(scene: gameScene)
+            SpriteView(scene: GameScene(size: UIScreen.main.bounds.size))
                 .ignoresSafeArea()
                 .statusBarHidden()
-                .background(Color(red: 0.40, green: 0.76, blue: 0.95))
         }
     }
 }
 
 final class GameScene: SKScene, SKPhysicsContactDelegate {
-    private let player = SKSpriteNode(imageNamed: "AaronaterIcon")
+    private let bird = SKNode()
     private let scoreLabel = SKLabelNode(fontNamed: "AvenirNext-Heavy")
     private var score = 0
     private var best = UserDefaults.standard.integer(forKey: "aaronaterBest")
@@ -23,65 +21,136 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     private var ended = false
     private var lastUpdate: TimeInterval = 0
     private var spawnTimer: TimeInterval = 0
-    private let bird: UInt32 = 1
-    private let wall: UInt32 = 2
-    private let gate: UInt32 = 4
+    private let birdMask: UInt32 = 1
+    private let obstacleMask: UInt32 = 2
+    private let scoreMask: UInt32 = 4
+    private let groundHeight: CGFloat = 78
 
     override func didMove(to view: SKView) {
         scaleMode = .resizeFill
-        backgroundColor = SKColor(red: 0.40, green: 0.76, blue: 0.95, alpha: 1)
-        physicsWorld.gravity = CGVector(dx: 0, dy: -5)
+        backgroundColor = SKColor(red: 0.42, green: 0.78, blue: 0.96, alpha: 1)
+        physicsWorld.gravity = CGVector(dx: 0, dy: -5.2)
         physicsWorld.contactDelegate = self
-        addBackdrop()
-        setupGame()
-        showTitle("AARONATER", subtitle: "TAP TO START")
+        buildScenery()
+        buildBird()
+        buildScore()
+        showTitle("AARONATER", subtitle: "TAP TO FLY")
     }
 
-    private func addBackdrop() {
-        let bg = SKSpriteNode(imageNamed: "AaronaterBackground")
-        if bg.texture != nil {
-            bg.position = CGPoint(x: size.width / 2, y: size.height / 2)
-            bg.size = size
-            bg.alpha = 0.30
-            bg.zPosition = -5
-            addChild(bg)
+    private func buildScenery() {
+        // Soft clouds against a clear sky.
+        for i in 0..<5 {
+            let cloud = SKNode()
+            let x = CGFloat(i) * size.width / 3.5 + 25
+            let y = size.height * (0.70 + CGFloat(i % 2) * 0.13)
+            for part in 0..<3 {
+                let puff = SKShapeNode(ellipseOf: CGSize(width: 54, height: 25))
+                puff.fillColor = .white
+                puff.strokeColor = .clear
+                puff.position = CGPoint(x: CGFloat(part) * 22, y: part == 1 ? 9 : 0)
+                cloud.addChild(puff)
+            }
+            cloud.position = CGPoint(x: x, y: y)
+            cloud.alpha = 0.88
+            cloud.zPosition = -5
+            cloud.name = "scenery"
+            addChild(cloud)
         }
-        let extra = SKSpriteNode(imageNamed: "AaronaterBonus")
-        if extra.texture != nil {
-            extra.size = CGSize(width: 48, height: 48)
-            extra.position = CGPoint(x: size.width - 42, y: size.height - 72)
-            extra.alpha = 0.8
-            extra.zPosition = 2
-            addChild(extra)
-        }
+
+        let farHill = SKShapeNode()
+        let hillPath = CGMutablePath()
+        hillPath.move(to: CGPoint(x: 0, y: groundHeight))
+        hillPath.addQuadCurve(to: CGPoint(x: size.width * 0.55, y: groundHeight + 75),
+                              control: CGPoint(x: size.width * 0.25, y: groundHeight + 120))
+        hillPath.addQuadCurve(to: CGPoint(x: size.width, y: groundHeight + 30),
+                              control: CGPoint(x: size.width * 0.78, y: groundHeight + 115))
+        hillPath.addLine(to: CGPoint(x: size.width, y: 0))
+        hillPath.addLine(to: CGPoint(x: 0, y: 0))
+        hillPath.closeSubpath()
+        farHill.path = hillPath
+        farHill.fillColor = SKColor(red: 0.48, green: 0.78, blue: 0.43, alpha: 1)
+        farHill.strokeColor = .clear
+        farHill.zPosition = -2
+        farHill.name = "scenery"
+        addChild(farHill)
+
+        let ground = SKShapeNode(rectOf: CGSize(width: size.width + 20, height: groundHeight))
+        ground.fillColor = SKColor(red: 0.78, green: 0.62, blue: 0.32, alpha: 1)
+        ground.strokeColor = .clear
+        ground.position = CGPoint(x: size.width / 2, y: groundHeight / 2)
+        ground.zPosition = 8
+        ground.name = "ground"
+        ground.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width: size.width + 20, height: groundHeight))
+        ground.physicsBody?.isDynamic = false
+        ground.physicsBody?.categoryBitMask = obstacleMask
+        addChild(ground)
+
+        let grass = SKShapeNode(rectOf: CGSize(width: size.width + 20, height: 16))
+        grass.fillColor = SKColor(red: 0.28, green: 0.72, blue: 0.24, alpha: 1)
+        grass.strokeColor = .clear
+        grass.position = CGPoint(x: size.width / 2, y: groundHeight - 8)
+        grass.zPosition = 9
+        grass.name = "ground"
+        addChild(grass)
     }
 
-    private func setupGame() {
-        let floorSize = CGSize(width: size.width + 30, height: 38)
-        let floor = SKShapeNode(rectOf: floorSize)
-        floor.fillColor = .systemGreen
-        floor.strokeColor = .clear
-        floor.position = CGPoint(x: size.width / 2, y: 19)
-        floor.physicsBody = SKPhysicsBody(rectangleOf: floorSize)
-        floor.physicsBody?.isDynamic = false
-        floor.physicsBody?.categoryBitMask = wall
-        addChild(floor)
+    private func buildBird() {
+        let body = SKShapeNode(ellipseOf: CGSize(width: 48, height: 39))
+        body.fillColor = SKColor(red: 1.0, green: 0.82, blue: 0.18, alpha: 1)
+        body.strokeColor = SKColor(red: 0.82, green: 0.48, blue: 0.05, alpha: 1)
+        body.lineWidth = 2
+        body.position = .zero
+        bird.addChild(body)
 
-        if player.parent == nil { addChild(player) }
-        player.size = CGSize(width: 66, height: 66)
-        player.position = CGPoint(x: size.width * 0.27, y: size.height * 0.52)
-        player.zPosition = 10
-        player.physicsBody = SKPhysicsBody(circleOfRadius: 25)
-        player.physicsBody?.allowsRotation = false
-        player.physicsBody?.categoryBitMask = bird
-        player.physicsBody?.collisionBitMask = wall
-        player.physicsBody?.contactTestBitMask = wall | gate
+        let wing = SKShapeNode(ellipseOf: CGSize(width: 23, height: 15))
+        wing.fillColor = SKColor(red: 1.0, green: 0.94, blue: 0.55, alpha: 1)
+        wing.strokeColor = SKColor(red: 0.82, green: 0.48, blue: 0.05, alpha: 1)
+        wing.lineWidth = 1.5
+        wing.position = CGPoint(x: -8, y: -5)
+        wing.name = "wing"
+        bird.addChild(wing)
 
-        scoreLabel.fontSize = 40
+        let eye = SKShapeNode(circleOfRadius: 5)
+        eye.fillColor = .white
+        eye.strokeColor = .clear
+        eye.position = CGPoint(x: 12, y: 8)
+        bird.addChild(eye)
+        let pupil = SKShapeNode(circleOfRadius: 2.2)
+        pupil.fillColor = .black
+        pupil.strokeColor = .clear
+        pupil.position = CGPoint(x: 13, y: 8)
+        bird.addChild(pupil)
+
+        let beak = SKShapeNode()
+        let beakPath = CGMutablePath()
+        beakPath.move(to: CGPoint(x: 19, y: -1))
+        beakPath.addLine(to: CGPoint(x: 34, y: -5))
+        beakPath.addLine(to: CGPoint(x: 19, y: -10))
+        beakPath.closeSubpath()
+        beak.path = beakPath
+        beak.fillColor = .orange
+        beak.strokeColor = .darkGray
+        beak.lineWidth = 1
+        bird.addChild(beak)
+
+        bird.position = CGPoint(x: size.width * 0.28, y: size.height * 0.55)
+        bird.zPosition = 20
+        bird.physicsBody = SKPhysicsBody(circleOfRadius: 19)
+        bird.physicsBody?.allowsRotation = false
+        bird.physicsBody?.categoryBitMask = birdMask
+        bird.physicsBody?.collisionBitMask = obstacleMask
+        bird.physicsBody?.contactTestBitMask = obstacleMask | scoreMask
+        addChild(bird)
+    }
+
+    private func buildScore() {
+        scoreLabel.fontSize = 46
         scoreLabel.fontColor = .white
-        scoreLabel.position = CGPoint(x: size.width / 2, y: size.height - 95)
+        scoreLabel.verticalAlignmentMode = .top
+        scoreLabel.position = CGPoint(x: size.width / 2, y: size.height - 55)
         scoreLabel.text = "0"
-        scoreLabel.zPosition = 20
+        scoreLabel.zPosition = 50
+        scoreLabel.name = "score"
         if scoreLabel.parent == nil { addChild(scoreLabel) }
     }
 
@@ -90,35 +159,39 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         childNode(withName: "hint")?.removeFromParent()
         let title = SKLabelNode(fontNamed: "AvenirNext-Heavy")
         title.text = heading
-        title.fontSize = 32
+        title.fontSize = 34
         title.fontColor = .white
-        title.position = CGPoint(x: size.width / 2, y: size.height * 0.67)
+        title.position = CGPoint(x: size.width / 2, y: size.height * 0.68)
+        title.zPosition = 60
         title.name = "heading"
-        title.zPosition = 30
         addChild(title)
 
         let hint = SKLabelNode(fontNamed: "AvenirNext-Bold")
         hint.text = subtitle
-        hint.fontSize = 17
+        hint.fontSize = 18
         hint.fontColor = .white
-        hint.position = CGPoint(x: size.width / 2, y: size.height * 0.61)
+        hint.position = CGPoint(x: size.width / 2, y: size.height * 0.62)
+        hint.zPosition = 60
         hint.name = "hint"
-        hint.zPosition = 30
         addChild(hint)
     }
 
     private func flap() {
-        player.physicsBody?.velocity = .zero
-        player.physicsBody?.applyImpulse(CGVector(dx: 0, dy: 115))
-        // A small tilt gives touch feedback without flashing the screen.
-        player.run(.sequence([
-            .rotate(toAngle: 0.18, duration: 0.08),
-            .rotate(toAngle: -0.12, duration: 0.20)
+        bird.physicsBody?.velocity = .zero
+        bird.physicsBody?.applyImpulse(CGVector(dx: 0, dy: 115))
+        bird.run(.sequence([
+            .rotate(toAngle: 0.22, duration: 0.08),
+            .rotate(toAngle: -0.18, duration: 0.24)
         ]))
+        if let wing = bird.childNode(withName: "wing") {
+            wing.run(.sequence([
+                .scaleY(to: 1.35, duration: 0.07),
+                .scaleY(to: 1.0, duration: 0.12)
+            ]))
+        }
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let touch = touches.first else { return }
         if ended {
             restart()
             return
@@ -131,60 +204,76 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         flap()
     }
 
-    private func makePipe(x: CGFloat, y: CGFloat, height: CGFloat) {
-        let pipeSize = CGSize(width: 62, height: max(12, height))
-        let pipe = SKShapeNode(rectOf: pipeSize, cornerRadius: 6)
-        pipe.fillColor = .systemGreen
-        pipe.strokeColor = SKColor(red: 0.10, green: 0.48, blue: 0.18, alpha: 1)
-        pipe.lineWidth = 3
-        pipe.zPosition = 5
-        pipe.position = CGPoint(x: x, y: y)
-        pipe.physicsBody = SKPhysicsBody(rectangleOf: pipeSize)
-        pipe.physicsBody?.isDynamic = false
-        pipe.physicsBody?.categoryBitMask = wall
-        pipe.physicsBody?.contactTestBitMask = bird
-        addChild(pipe)
-        pipe.run(.sequence([
-            .moveBy(x: -size.width - 100, y: 0, duration: 2.5),
+    private func makePipePair() {
+        let gap: CGFloat = 190
+        let minCenter = groundHeight + gap / 2 + 35
+        let maxCenter = size.height - gap / 2 - 85
+        guard maxCenter > minCenter else { return }
+        let center = CGFloat.random(in: minCenter...maxCenter)
+        let x = size.width + 55
+        let width: CGFloat = 68
+        let topHeight = size.height - center - gap / 2
+        let bottomHeight = center - gap / 2 - groundHeight
+
+        let pair = SKNode()
+        pair.position = CGPoint(x: x, y: 0)
+        pair.zPosition = 5
+        pair.name = "pipePair"
+
+        addPipe(to: pair, x: 0, y: center + gap / 2 + topHeight / 2,
+                width: width, height: topHeight, top: true)
+        addPipe(to: pair, x: 0, y: groundHeight + bottomHeight / 2,
+                width: width, height: bottomHeight, top: false)
+
+        let scorer = SKNode()
+        scorer.position = CGPoint(x: width / 2 + 18, y: center)
+        scorer.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width: 8, height: gap - 8))
+        scorer.physicsBody?.isDynamic = false
+        scorer.physicsBody?.categoryBitMask = scoreMask
+        scorer.physicsBody?.contactTestBitMask = birdMask
+        scorer.physicsBody?.collisionBitMask = 0
+        scorer.name = "scoreGate"
+        pair.addChild(scorer)
+        addChild(pair)
+        pair.run(.sequence([
+            .moveBy(x: -size.width - 180, y: 0, duration: 3.2),
             .removeFromParent()
         ]))
     }
 
-    private func spawnPipes() {
-        let gap: CGFloat = 190
-        let center = CGFloat.random(in: 150...(size.height - 170))
-        let x = size.width + 40
-        let topHeight = size.height - center - gap / 2
-        let bottomHeight = center - gap / 2 - 40
-        makePipe(x: x, y: size.height - topHeight / 2, height: topHeight)
-        makePipe(x: x, y: 40 + bottomHeight / 2, height: bottomHeight)
+    private func addPipe(to parent: SKNode, x: CGFloat, y: CGFloat,
+                         width: CGFloat, height: CGFloat, top: Bool) {
+        let stem = SKShapeNode(rectOf: CGSize(width: width, height: height))
+        stem.fillColor = SKColor(red: 0.22, green: 0.78, blue: 0.20, alpha: 1)
+        stem.strokeColor = SKColor(red: 0.08, green: 0.48, blue: 0.12, alpha: 1)
+        stem.lineWidth = 3
+        stem.position = CGPoint(x: x, y: y)
+        stem.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width: width - 4, height: height))
+        stem.physicsBody?.isDynamic = false
+        stem.physicsBody?.categoryBitMask = obstacleMask
+        stem.physicsBody?.contactTestBitMask = birdMask
+        parent.addChild(stem)
 
-        let scorer = SKNode()
-        scorer.position = CGPoint(x: x + 45, y: center)
-        scorer.physicsBody = SKPhysicsBody(rectangleOf: CGSize(width: 8, height: gap - 10))
-        scorer.physicsBody?.isDynamic = false
-        scorer.physicsBody?.categoryBitMask = gate
-        scorer.physicsBody?.contactTestBitMask = bird
-        scorer.physicsBody?.collisionBitMask = 0
-        scorer.name = "gate"
-        addChild(scorer)
-        scorer.run(.sequence([
-            .moveBy(x: -size.width - 100, y: 0, duration: 2.5),
-            .removeFromParent()
-        ]))
+        let capHeight: CGFloat = 22
+        let cap = SKShapeNode(rectOf: CGSize(width: width + 14, height: capHeight), cornerRadius: 4)
+        cap.fillColor = SKColor(red: 0.30, green: 0.86, blue: 0.25, alpha: 1)
+        cap.strokeColor = SKColor(red: 0.08, green: 0.48, blue: 0.12, alpha: 1)
+        cap.lineWidth = 3
+        cap.position = CGPoint(x: x, y: top ? y - height / 2 + capHeight / 2 : y + height / 2 - capHeight / 2)
+        parent.addChild(cap)
     }
 
     func didBegin(_ contact: SKPhysicsContact) {
         let a = contact.bodyA.categoryBitMask
         let b = contact.bodyB.categoryBitMask
-        if (a == bird && b == gate) || (b == bird && a == gate) {
-            let node = contact.bodyA.node?.name == "gate" ? contact.bodyA.node : contact.bodyB.node
+        if (a == birdMask && b == scoreMask) || (b == birdMask && a == scoreMask) {
+            let node = a == scoreMask ? contact.bodyA.node : contact.bodyB.node
             if node?.userData?["scored"] as? Bool != true {
                 node?.userData = ["scored": true]
                 score += 1
-                scoreLabel.text = "\\(score)"
+                scoreLabel.text = "\(score)"
             }
-        } else if (a == bird && b == wall) || (b == bird && a == wall) {
+        } else if (a == birdMask && b == obstacleMask) || (b == birdMask && a == obstacleMask) {
             gameOver()
         }
     }
@@ -192,31 +281,28 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
     private func gameOver() {
         guard !ended else { return }
         ended = true
+        physicsWorld.speed = 0
         best = max(best, score)
         UserDefaults.standard.set(best, forKey: "aaronaterBest")
-        showTitle("GAME OVER", subtitle: "SCORE \\(score)  •  BEST \\(best)  •  TAP TO RETRY")
+        showTitle("GAME OVER", subtitle: "SCORE \(score)  BEST \(best)  •  TAP TO RETRY")
     }
 
     private func restart() {
-        // Keep the backdrop and reusable player/score nodes; remove only gameplay objects.
-        enumerateChildNodes(withName: "//*") { node, _ in
-            if node !== self.player && node !== self.scoreLabel &&
-                node.name != "backdrop" && node.name != "bonus" {
-                node.removeFromParent()
-            }
-        }
+        physicsWorld.speed = 1
+        enumerateChildNodes(withName: "pipePair") { node, _ in node.removeFromParent() }
+        childNode(withName: "heading")?.removeFromParent()
+        childNode(withName: "hint")?.removeFromParent()
         score = 0
         scoreLabel.text = "0"
         started = false
         ended = false
         lastUpdate = 0
         spawnTimer = 0
-        player.removeAllActions()
-        player.zRotation = 0
-        player.position = CGPoint(x: size.width * 0.27, y: size.height * 0.52)
-        player.physicsBody?.velocity = .zero
-        setupGame()
-        showTitle("AARONATER", subtitle: "TAP TO START")
+        bird.removeAllActions()
+        bird.zRotation = 0
+        bird.position = CGPoint(x: size.width * 0.28, y: size.height * 0.55)
+        bird.physicsBody?.velocity = .zero
+        showTitle("AARONATER", subtitle: "TAP TO FLY")
     }
 
     override func update(_ currentTime: TimeInterval) {
@@ -224,12 +310,15 @@ final class GameScene: SKScene, SKPhysicsContactDelegate {
         if lastUpdate == 0 { lastUpdate = currentTime }
         spawnTimer += currentTime - lastUpdate
         lastUpdate = currentTime
-        if spawnTimer > 1.55 {
+        if spawnTimer >= 1.65 {
             spawnTimer = 0
-            spawnPipes()
+            makePipePair()
         }
-        if player.position.y < 45 || player.position.y > size.height + 30 {
+        if bird.position.y < groundHeight + 20 || bird.position.y > size.height + 25 {
             gameOver()
+        }
+        if let velocity = bird.physicsBody?.velocity.dy {
+            bird.zRotation = max(-0.55, min(0.35, velocity / 450))
         }
     }
 }
